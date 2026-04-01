@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>支払管理アプリ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+  <!-- ヘッダー -->
+  <header class="bg-emerald-600 text-white shadow">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75"/>
+        </svg>
+        <div>
+          <h1 class="text-xl font-bold tracking-wide">支払管理アプリ</h1>
+          <p class="text-xs text-emerald-200">承認済み経費の支払処理</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="exportCSV()"
+          class="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 transition text-sm font-medium px-3 py-1.5 rounded-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+          </svg>CSV
+        </button>
+        <a href="index.html"
+          class="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 transition text-sm font-medium px-3 py-1.5 rounded-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l2 2 4-4M7 4H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2h-2M9 4h6M9 4a1 1 0 000 2h6a1 1 0 000-2"/>
+          </svg>精算アプリへ
+        </a>
+      </div>
+    </div>
+
+    <!-- タブ -->
+    <div class="max-w-4xl mx-auto px-4 flex gap-1 pb-0">
+      <button id="tab-payment" onclick="switchTab('payment')"
+        class="tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg bg-white text-emerald-700">
+        支払処理
+      </button>
+      <button id="tab-master" onclick="switchTab('master')"
+        class="tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg text-white/70 hover:text-white hover:bg-white/10 transition">
+        支払先マスタ
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== 支払処理タブ ===== -->
+  <div id="view-payment" class="max-w-4xl mx-auto px-4 py-8 space-y-8">
+
+    <!-- 集計 -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl shadow p-4 text-center">
+        <div class="text-xs text-gray-500 mb-1">承認済み合計</div>
+        <div id="stat-total" class="text-xl font-bold text-emerald-700">¥0</div>
+      </div>
+      <div class="bg-red-50 border border-red-200 rounded-xl shadow p-4 text-center">
+        <div class="text-xs text-red-500 mb-1">未払い</div>
+        <div id="stat-unpaid-amount" class="text-lg font-bold text-red-600">¥0</div>
+        <div id="stat-unpaid-count" class="text-xs text-red-400">0件</div>
+      </div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl shadow p-4 text-center">
+        <div class="text-xs text-emerald-600 mb-1">支払済み</div>
+        <div id="stat-paid-amount" class="text-lg font-bold text-emerald-600">¥0</div>
+        <div id="stat-paid-count" class="text-xs text-emerald-400">0件</div>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl shadow p-4 text-center">
+        <div class="text-xs text-slate-500 mb-1">承認待ち</div>
+        <div id="stat-pending-count" class="text-xl font-bold text-slate-500">0件</div>
+        <div class="text-xs text-slate-400 mt-0.5">精算アプリで承認</div>
+      </div>
+    </div>
+
+    <!-- 一覧 -->
+    <section class="bg-white rounded-2xl shadow p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h2 class="text-lg font-semibold text-gray-700">承認済み経費一覧</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-pay" onchange="renderPayment()"
+            class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-300">
+            <option value="">すべての支払状況</option>
+            <option value="未払い">未払い</option>
+            <option value="支払済み">支払済み</option>
+          </select>
+          <select id="filter-dept" onchange="renderPayment()"
+            class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-300">
+            <option value="">すべての部署</option>
+            <option value="えんじゅ">えんじゅ</option>
+            <option value="かものはし">かものはし</option>
+          </select>
+          <select id="filter-project" onchange="renderPayment()"
+            class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-300">
+            <option value="">すべてのプロジェクト</option>
+            <option value="会費">会費</option>
+            <option value="団体運営">団体運営</option>
+            <option value="年次大会">年次大会</option>
+            <option value="留学PG">留学PG</option>
+            <option value="未定">未定</option>
+            <option value="各種研修">各種研修</option>
+            <option value="専門家相談支援者ケア">専門家相談支援者ケア</option>
+            <option value="24時間テレビチャリティー助成">24時間テレビチャリティー助成</option>
+            <option value="各種調査研究">各種調査研究</option>
+            <option value="マネジメント層向けワークショップ">マネジメント層向けワークショップ</option>
+          </select>
+          <button onclick="reloadData()"
+            class="flex items-center gap-1 text-xs text-emerald-600 border border-emerald-300 hover:bg-emerald-50 rounded-lg px-2 py-1.5 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+            </svg>最新データ
+          </button>
+        </div>
+      </div>
+      <div id="payment-empty" class="text-center py-12 text-gray-400 text-sm">
+        <svg class="w-10 h-10 mx-auto mb-2 text-gray-200" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/>
+        </svg>
+        承認済みの経費がありません<br>
+        <span class="text-xs">精算アプリで「承認済み」にすると表示されます</span>
+      </div>
+      <div id="payment-list" class="space-y-3"></div>
+    </section>
+
+    <!-- プロジェクト別集計 -->
+    <section class="bg-white rounded-2xl shadow p-6">
+      <h2 class="text-lg font-semibold text-gray-700 mb-4">プロジェクト別 未払い集計</h2>
+      <div id="project-summary" class="text-sm text-gray-400">データなし</div>
+    </section>
+  </div>
+
+  <!-- ===== 支払先マスタタブ ===== -->
+  <div id="view-master" class="hidden max-w-4xl mx-auto px-4 py-8 space-y-8">
+
+    <!-- 新規登録フォーム -->
+    <section class="bg-white rounded-2xl shadow p-6">
+      <h2 class="text-lg font-semibold text-gray-700 mb-5" id="master-form-title">支払先を新規登録</h2>
+      <input type="hidden" id="master-edit-id" value="" />
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+        <div class="sm:col-span-2">
+          <label class="block text-sm font-medium text-gray-600 mb-1">支払先名称 <span class="text-red-400">*</span></label>
+          <input id="m-name" type="text" placeholder="例：山田 太郎 / 株式会社○○"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="block text-sm font-medium text-gray-600 mb-1">支払方法 <span class="text-red-400">*</span></label>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+            <label class="master-method-btn">
+              <input type="radio" name="m-method" value="銀行振込" class="sr-only" onchange="onMasterMethodChange()" checked />
+              <span class="block border-2 border-gray-200 rounded-xl p-2.5 text-center text-sm cursor-pointer transition hover:border-emerald-300">🏦 銀行振込</span>
+            </label>
+            <label class="master-method-btn">
+              <input type="radio" name="m-method" value="クレジットカード" class="sr-only" onchange="onMasterMethodChange()" />
+              <span class="block border-2 border-gray-200 rounded-xl p-2.5 text-center text-sm cursor-pointer transition hover:border-emerald-300">💳 カード</span>
+            </label>
+            <label class="master-method-btn">
+              <input type="radio" name="m-method" value="現金" class="sr-only" onchange="onMasterMethodChange()" />
+              <span class="block border-2 border-gray-200 rounded-xl p-2.5 text-center text-sm cursor-pointer transition hover:border-emerald-300">💴 現金</span>
+            </label>
+            <label class="master-method-btn">
+              <input type="radio" name="m-method" value="電子マネー" class="sr-only" onchange="onMasterMethodChange()" />
+              <span class="block border-2 border-gray-200 rounded-xl p-2.5 text-center text-sm cursor-pointer transition hover:border-emerald-300">📱 電子マネー</span>
+            </label>
+            <label class="master-method-btn">
+              <input type="radio" name="m-method" value="口座引落" class="sr-only" onchange="onMasterMethodChange()" />
+              <span class="block border-2 border-gray-200 rounded-xl p-2.5 text-center text-sm cursor-pointer transition hover:border-emerald-300">🔄 口座引落</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 銀行情報 -->
+        <div id="m-bank-fields" class="sm:col-span-2 bg-slate-50 rounded-xl p-4">
+          <p class="text-xs font-semibold text-slate-500 mb-3 uppercase tracking-wide">口座情報</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">銀行名</label>
+              <input id="m-bank-name" type="text" placeholder="例：三菱UFJ銀行"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">支店名</label>
+              <input id="m-bank-branch" type="text" placeholder="例：渋谷支店"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">口座種別</label>
+              <select id="m-bank-type"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white">
+                <option value="普通">普通</option>
+                <option value="当座">当座</option>
+                <option value="貯蓄">貯蓄</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">口座番号</label>
+              <input id="m-bank-number" type="text" placeholder="例：1234567"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-gray-600 mb-1">口座名義（カナ）</label>
+              <input id="m-bank-holder" type="text" placeholder="例：ヤマダ タロウ"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <!-- カード情報 -->
+        <div id="m-card-fields" class="hidden sm:col-span-2 bg-slate-50 rounded-xl p-4">
+          <p class="text-xs font-semibold text-slate-500 mb-3 uppercase tracking-wide">カード情報</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-gray-600 mb-1">カード名称</label>
+              <input id="m-card-name" type="text" placeholder="例：三井住友VISAカード"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">カード番号（下4桁）</label>
+              <input id="m-card-last4" type="text" placeholder="例：1234" maxlength="4"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="block text-sm font-medium text-gray-600 mb-1">メモ（任意）</label>
+          <input id="m-note" type="text" placeholder="備考など"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+        </div>
+      </div>
+
+      <div id="master-error" class="hidden mt-3 text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg"></div>
+
+      <div class="flex gap-3 mt-5">
+        <button id="master-cancel-btn" onclick="cancelMasterEdit()" class="hidden flex-1 border border-gray-300 text-gray-600 hover:bg-gray-50 py-2.5 rounded-xl text-sm font-medium transition">
+          キャンセル
+        </button>
+        <button onclick="saveMaster()"
+          class="flex-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition text-white font-semibold py-2.5 rounded-xl shadow">
+          登録する
+        </button>
+      </div>
+    </section>
+
+    <!-- マスタ一覧 -->
+    <section class="bg-white rounded-2xl shadow p-6">
+      <h2 class="text-lg font-semibold text-gray-700 mb-4">登録済み支払先</h2>
+      <div id="master-empty" class="text-center py-10 text-gray-400 text-sm">
+        まだ登録されていません
+      </div>
+      <div id="master-list" class="space-y-3"></div>
+    </section>
+  </div>
+
+  <!-- ===== 支払処理モーダル ===== -->
+  <div id="pay-modal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onclick="closePayModal()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <h3 class="font-bold text-gray-800 text-lg mb-1">支払処理</h3>
+      <p id="pay-modal-title" class="text-sm text-gray-500 pb-4 mb-5 border-b"></p>
+
+      <div class="space-y-4">
+
+        <!-- 支払先マスタ選択 -->
+        <div>
+          <label class="block text-sm font-medium text-gray-600 mb-1">支払先 <span class="text-red-400">*</span></label>
+          <select id="pay-master-select" onchange="onMasterSelect()"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+            <option value="">支払先を選択してください</option>
+          </select>
+          <p class="text-xs text-gray-400 mt-1">
+            未登録の場合は
+            <button onclick="closePayModal(); switchTab('master')" class="text-emerald-600 underline">支払先マスタ</button>
+            から先に登録してください
+          </p>
+        </div>
+
+        <!-- 選択した支払先の情報プレビュー -->
+        <div id="master-preview" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm text-emerald-800 space-y-1"></div>
+
+        <!-- 支払日 -->
+        <div>
+          <label class="block text-sm font-medium text-gray-600 mb-1">支払日 <span class="text-red-400">*</span></label>
+          <input id="pay-date" type="date"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+        </div>
+
+        <!-- メモ -->
+        <div>
+          <label class="block text-sm font-medium text-gray-600 mb-1">メモ（任意）</label>
+          <input id="pay-memo" type="text" placeholder="備考など"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+        </div>
+      </div>
+
+      <div id="pay-modal-error" class="hidden mt-3 text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg"></div>
+
+      <div class="flex gap-3 mt-6">
+        <button onclick="closePayModal()"
+          class="flex-1 border border-gray-300 text-gray-600 hover:bg-gray-50 py-2.5 rounded-xl text-sm font-medium transition">
+          キャンセル
+        </button>
+        <button onclick="confirmPay()"
+          class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-sm font-semibold transition shadow">
+          支払済みにする
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 領収書モーダル -->
+  <div id="receipt-modal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onclick="closeReceiptModal()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-4" onclick="event.stopPropagation()">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-semibold text-gray-700">領収書</h3>
+        <button onclick="closeReceiptModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+      </div>
+      <img id="receipt-img" class="w-full rounded-xl" />
+    </div>
+  </div>
+
+  <style>
+    .master-method-btn input:checked + span,
+    .pay-method-btn input:checked + span {
+      border-color: #059669;
+      background-color: #ecfdf5;
+      color: #065f46;
+      font-weight: 600;
+    }
+  </style>
+
+  <script>
+    // ===== 定数 =====
+    const DEPT_COLORS = {
+      "えんじゅ":   "bg-indigo-100 text-indigo-700",
+      "かものはし": "bg-pink-100 text-pink-700",
+    };
+    const CATEGORY_COLORS = {
+      "ポイント利用":      "bg-yellow-100 text-yellow-700",
+      "会議費":           "bg-blue-100 text-blue-700",
+      "会費":             "bg-indigo-100 text-indigo-700",
+      "業務委託費":       "bg-purple-100 text-purple-700",
+      "国税":             "bg-red-100 text-red-700",
+      "備品・消耗品":     "bg-green-100 text-green-700",
+      "振込手数料":       "bg-gray-100 text-gray-600",
+      "通信運搬費":       "bg-teal-100 text-teal-700",
+      "利息":             "bg-orange-100 text-orange-700",
+      "旅費交通費":       "bg-sky-100 text-sky-700",
+      "未定":             "bg-gray-100 text-gray-500",
+      "印刷製本費":       "bg-lime-100 text-lime-700",
+      "寄付":             "bg-pink-100 text-pink-700",
+      "研修費(謝金)":     "bg-cyan-100 text-cyan-700",
+      "交付／助成／補助": "bg-emerald-100 text-emerald-700",
+      "交際費":           "bg-rose-100 text-rose-700",
+    };
+    const METHOD_ICON = {
+      "銀行振込":       "🏦",
+      "クレジットカード": "💳",
+      "現金":           "💴",
+      "電子マネー":     "📱",
+      "口座引落":       "🔄",
+    };
+
+    // ===== データ =====
+    let expenses = [];
+    let masters  = JSON.parse(localStorage.getItem("paymentMasters") || "[]");
+    let pendingPayId = null;
+
+    function loadData()  { expenses = JSON.parse(localStorage.getItem("expenses") || "[]"); }
+    function saveMasters() { localStorage.setItem("paymentMasters", JSON.stringify(masters)); }
+    function saveExpenses() {
+      try { localStorage.setItem("expenses", JSON.stringify(expenses)); }
+      catch(e) { alert("ストレージ容量が不足しています。"); }
+    }
+    function reloadData() { loadData(); renderPayment(); }
+
+    function fmt(n) { return "¥" + Number(n).toLocaleString("ja-JP"); }
+    function esc(s) {
+      return String(s || "")
+        .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+        .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    // ===== タブ切替 =====
+    function switchTab(tab) {
+      document.getElementById("view-payment").classList.toggle("hidden", tab !== "payment");
+      document.getElementById("view-master").classList.toggle("hidden",  tab !== "master");
+      document.getElementById("tab-payment").className =
+        "tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg " +
+        (tab === "payment" ? "bg-white text-emerald-700" : "text-white/70 hover:text-white hover:bg-white/10 transition");
+      document.getElementById("tab-master").className =
+        "tab-btn px-5 py-2.5 text-sm font-medium rounded-t-lg " +
+        (tab === "master"  ? "bg-white text-emerald-700" : "text-white/70 hover:text-white hover:bg-white/10 transition");
+    }
+
+    // ===== マスタ管理 =====
+    function onMasterMethodChange() {
+      const method = document.querySelector('input[name="m-method"]:checked').value;
+      document.getElementById("m-bank-fields").classList.toggle("hidden", method !== "銀行振込");
+      document.getElementById("m-card-fields").classList.toggle("hidden", method !== "クレジットカード");
+    }
+
+    function getMasterFormValues() {
+      const method = document.querySelector('input[name="m-method"]:checked').value;
+      const data = {
+        name:   document.getElementById("m-name").value.trim(),
+        method,
+        note:   document.getElementById("m-note").value.trim(),
+      };
+      if (method === "銀行振込") {
+        data.bankName   = document.getElementById("m-bank-name").value.trim();
+        data.bankBranch = document.getElementById("m-bank-branch").value.trim();
+        data.bankType   = document.getElementById("m-bank-type").value;
+        data.bankNumber = document.getElementById("m-bank-number").value.trim();
+        data.bankHolder = document.getElementById("m-bank-holder").value.trim();
+      } else if (method === "クレジットカード") {
+        data.cardName  = document.getElementById("m-card-name").value.trim();
+        data.cardLast4 = document.getElementById("m-card-last4").value.trim();
+      }
+      return data;
+    }
+
+    function setMasterFormValues(m) {
+      document.getElementById("m-name").value  = m.name  || "";
+      document.getElementById("m-note").value  = m.note  || "";
+      const radio = document.querySelector(`input[name="m-method"][value="${m.method}"]`);
+      if (radio) { radio.checked = true; onMasterMethodChange(); }
+      if (m.method === "銀行振込") {
+        document.getElementById("m-bank-name").value   = m.bankName   || "";
+        document.getElementById("m-bank-branch").value = m.bankBranch || "";
+        document.getElementById("m-bank-type").value   = m.bankType   || "普通";
+        document.getElementById("m-bank-number").value = m.bankNumber || "";
+        document.getElementById("m-bank-holder").value = m.bankHolder || "";
+      } else if (m.method === "クレジットカード") {
+        document.getElementById("m-card-name").value  = m.cardName  || "";
+        document.getElementById("m-card-last4").value = m.cardLast4 || "";
+      }
+    }
+
+    function clearMasterForm() {
+      document.getElementById("m-name").value = "";
+      document.getElementById("m-note").value = "";
+      document.getElementById("m-bank-name").value   = "";
+      document.getElementById("m-bank-branch").value = "";
+      document.getElementById("m-bank-number").value = "";
+      document.getElementById("m-bank-holder").value = "";
+      document.getElementById("m-card-name").value   = "";
+      document.getElementById("m-card-last4").value  = "";
+      document.querySelector('input[name="m-method"][value="銀行振込"]').checked = true;
+      onMasterMethodChange();
+      document.getElementById("master-edit-id").value = "";
+      document.getElementById("master-form-title").textContent = "支払先を新規登録";
+      document.getElementById("master-cancel-btn").classList.add("hidden");
+    }
+
+    function saveMaster() {
+      const data = getMasterFormValues();
+      if (!data.name) return showMasterError("支払先名称を入力してください");
+
+      const editId = document.getElementById("master-edit-id").value;
+      if (editId) {
+        const idx = masters.findIndex(m => String(m.id) === editId);
+        if (idx !== -1) masters[idx] = { ...masters[idx], ...data };
+      } else {
+        masters.unshift({ id: Date.now(), ...data });
+      }
+      saveMasters();
+      clearMasterForm();
+      renderMasterList();
+    }
+
+    function editMaster(id) {
+      const m = masters.find(m => m.id === id);
+      if (!m) return;
+      setMasterFormValues(m);
+      document.getElementById("master-edit-id").value = String(id);
+      document.getElementById("master-form-title").textContent = "支払先を編集";
+      document.getElementById("master-cancel-btn").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelMasterEdit() { clearMasterForm(); }
+
+    function deleteMaster(id) {
+      if (!confirm("この支払先を削除しますか？")) return;
+      masters = masters.filter(m => m.id !== id);
+      saveMasters();
+      renderMasterList();
+    }
+
+    function masterDetailText(m) {
+      const lines = [];
+      if (m.method === "銀行振込") {
+        if (m.bankName)   lines.push(`${m.bankName}${m.bankBranch ? " " + m.bankBranch : ""}`);
+        if (m.bankNumber) lines.push(`${m.bankType || "普通"} ${m.bankNumber}`);
+        if (m.bankHolder) lines.push(`名義：${m.bankHolder}`);
+      } else if (m.method === "クレジットカード") {
+        if (m.cardName)  lines.push(m.cardName);
+        if (m.cardLast4) lines.push(`下4桁：${m.cardLast4}`);
+      }
+      if (m.note) lines.push(m.note);
+      return lines;
+    }
+
+    function renderMasterList() {
+      const el    = document.getElementById("master-list");
+      const empty = document.getElementById("master-empty");
+      el.innerHTML = "";
+      if (masters.length === 0) { empty.classList.remove("hidden"); return; }
+      empty.classList.add("hidden");
+      masters.forEach(m => {
+        const details = masterDetailText(m);
+        const card = document.createElement("div");
+        card.className = "flex items-start justify-between gap-3 border border-gray-200 rounded-xl p-4 bg-white hover:shadow-sm transition";
+        card.innerHTML = `
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="font-semibold text-gray-800">${esc(m.name)}</span>
+              <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">
+                ${METHOD_ICON[m.method] || ""} ${esc(m.method)}
+              </span>
+            </div>
+            ${details.length ? `<div class="text-xs text-gray-500 space-y-0.5">${details.map(l=>`<div>${esc(l)}</div>`).join("")}</div>` : ""}
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button onclick="editMaster(${m.id})"
+              class="text-xs text-indigo-500 hover:text-indigo-700 border border-indigo-200 hover:border-indigo-400 rounded-lg px-2 py-1 transition">編集</button>
+            <button onclick="deleteMaster(${m.id})"
+              class="text-xs text-red-400 hover:text-red-600 border border-red-200 hover:border-red-400 rounded-lg px-2 py-1 transition">削除</button>
+          </div>
+        `;
+        el.appendChild(card);
+      });
+    }
+
+    function showMasterError(msg) {
+      const el = document.getElementById("master-error");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    // ===== 支払モーダル =====
+    function buildMasterSelect() {
+      const sel = document.getElementById("pay-master-select");
+      sel.innerHTML = `<option value="">支払先を選択してください</option>`;
+      masters.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = `${METHOD_ICON[m.method] || ""} ${m.name}（${m.method}）`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function onMasterSelect() {
+      const id = parseInt(document.getElementById("pay-master-select").value);
+      const preview = document.getElementById("master-preview");
+      if (!id) { preview.classList.add("hidden"); return; }
+      const m = masters.find(m => m.id === id);
+      if (!m) return;
+      const details = masterDetailText(m);
+      preview.innerHTML = `
+        <div class="font-semibold">${esc(m.name)}</div>
+        <div class="text-xs">${METHOD_ICON[m.method] || ""} ${esc(m.method)}</div>
+        ${details.map(l => `<div class="text-xs">${esc(l)}</div>`).join("")}
+      `;
+      preview.classList.remove("hidden");
+    }
+
+    function openPayModal(id) {
+      const e = expenses.find(e => e.id === id);
+      if (!e) return;
+      pendingPayId = id;
+      document.getElementById("pay-modal-title").textContent = `${e.title}　${fmt(e.amount)}`;
+      document.getElementById("pay-date").value = new Date().toISOString().slice(0,10);
+      document.getElementById("pay-memo").value = "";
+      document.getElementById("pay-modal-error").classList.add("hidden");
+      buildMasterSelect();
+      // 前回使用した支払先があれば初期選択
+      if (e.masterPayeeId) {
+        document.getElementById("pay-master-select").value = e.masterPayeeId;
+        onMasterSelect();
+      } else {
+        document.getElementById("master-preview").classList.add("hidden");
+      }
+      document.getElementById("pay-modal").classList.remove("hidden");
+    }
+
+    function closePayModal() {
+      pendingPayId = null;
+      document.getElementById("pay-modal").classList.add("hidden");
+    }
+
+    function confirmPay() {
+      const masterId = parseInt(document.getElementById("pay-master-select").value);
+      const date     = document.getElementById("pay-date").value;
+      const errEl    = document.getElementById("pay-modal-error");
+
+      if (!masterId) {
+        errEl.textContent = "支払先を選択してください";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      if (!date) {
+        errEl.textContent = "支払日を入力してください";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const m   = masters.find(m => m.id === masterId);
+      const idx = expenses.findIndex(e => e.id === pendingPayId);
+      if (idx === -1 || !m) return;
+
+      expenses[idx] = {
+        ...expenses[idx],
+        paymentStatus:  "支払済み",
+        masterPayeeId:  m.id,
+        paymentPayee:   m.name,
+        paymentMethod:  m.method,
+        paymentDate:    date,
+        paymentMemo:    document.getElementById("pay-memo").value.trim(),
+        bankName:   m.bankName   || null,
+        bankBranch: m.bankBranch || null,
+        bankType:   m.bankType   || null,
+        bankNumber: m.bankNumber || null,
+        bankHolder: m.bankHolder || null,
+        cardName:   m.cardName   || null,
+        cardLast4:  m.cardLast4  || null,
+      };
+      saveExpenses();
+      closePayModal();
+      renderPayment();
+    }
+
+    function revertPay(id) {
+      if (!confirm("支払済みを取り消しますか？")) return;
+      const idx = expenses.findIndex(e => e.id === id);
+      if (idx === -1) return;
+      const fields = ["paymentStatus","masterPayeeId","paymentPayee","paymentMethod",
+                      "paymentDate","paymentMemo","bankName","bankBranch","bankType",
+                      "bankNumber","bankHolder","cardName","cardLast4"];
+      fields.forEach(f => delete expenses[idx][f]);
+      saveExpenses();
+      renderPayment();
+    }
+
+    // ===== 領収書モーダル =====
+    function openReceiptModal(id) {
+      const e = expenses.find(e => e.id === id);
+      if (!e || !e.receipt) return;
+      document.getElementById("receipt-img").src = e.receipt;
+      document.getElementById("receipt-modal").classList.remove("hidden");
+    }
+    function closeReceiptModal() {
+      document.getElementById("receipt-modal").classList.add("hidden");
+    }
+
+    // ===== 支払処理描画 =====
+    function renderPayment() {
+      const filterPay     = document.getElementById("filter-pay").value;
+      const filterDept    = document.getElementById("filter-dept").value;
+      const filterProject = document.getElementById("filter-project").value;
+
+      const approved = expenses.filter(e => e.status === "承認済み");
+      approved.forEach(e => { if (!e.paymentStatus) e.paymentStatus = "未払い"; });
+
+      const unpaidList = approved.filter(e => e.paymentStatus === "未払い");
+      const paidList   = approved.filter(e => e.paymentStatus === "支払済み");
+
+      document.getElementById("stat-total").textContent         = fmt(approved.reduce((s,e)=>s+e.amount,0));
+      document.getElementById("stat-unpaid-amount").textContent  = fmt(unpaidList.reduce((s,e)=>s+e.amount,0));
+      document.getElementById("stat-unpaid-count").textContent   = unpaidList.length + "件";
+      document.getElementById("stat-paid-amount").textContent    = fmt(paidList.reduce((s,e)=>s+e.amount,0));
+      document.getElementById("stat-paid-count").textContent     = paidList.length + "件";
+      document.getElementById("stat-pending-count").textContent  = expenses.filter(e=>e.status==="申請中").length + "件";
+
+      let filtered = approved.filter(e =>
+        (!filterPay     || e.paymentStatus === filterPay) &&
+        (!filterDept    || e.department    === filterDept) &&
+        (!filterProject || e.project       === filterProject)
+      );
+
+      const list  = document.getElementById("payment-list");
+      const empty = document.getElementById("payment-empty");
+      list.innerHTML = "";
+
+      if (filtered.length === 0) { empty.classList.remove("hidden"); }
+      else {
+        empty.classList.add("hidden");
+        filtered.forEach(e => {
+          const isPaid = e.paymentStatus === "支払済み";
+          const dc = DEPT_COLORS[e.department]   || "bg-gray-100 text-gray-600";
+          const cc = CATEGORY_COLORS[e.category] || "bg-gray-100 text-gray-600";
+
+          const statusBadge = isPaid
+            ? `<span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                 <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>支払済み
+               </span>`
+            : `<span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-600">未払い</span>`;
+
+          const receiptBtn = e.receipt
+            ? `<button onclick="openReceiptModal(${e.id})" class="flex items-center gap-1 text-xs text-indigo-500 hover:underline">
+                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M13.5 12h.008v.008H13.5V12z"/>
+                 </svg>領収書
+               </button>` : "";
+
+          let payDetail = "";
+          if (isPaid) {
+            const m = masters.find(m => m.id === e.masterPayeeId);
+            const lines = [
+              e.paymentPayee  ? `支払先：${esc(e.paymentPayee)}` : "",
+              `支払方法：${esc(e.paymentMethod || "—")} ${METHOD_ICON[e.paymentMethod] || ""}`,
+              e.bankName      ? `銀行：${esc(e.bankName)}${e.bankBranch ? " " + esc(e.bankBranch) : ""}` : "",
+              e.bankType && e.bankNumber ? `口座：${esc(e.bankType)} ${esc(e.bankNumber)}` : "",
+              e.bankHolder    ? `名義：${esc(e.bankHolder)}` : "",
+              e.cardName      ? `カード：${esc(e.cardName)}${e.cardLast4 ? " (****" + esc(e.cardLast4) + ")" : ""}` : "",
+              `支払日：${esc(e.paymentDate || "—")}`,
+              e.paymentMemo   ? `メモ：${esc(e.paymentMemo)}` : "",
+            ].filter(Boolean);
+            payDetail = `<div class="mt-2 bg-emerald-50 rounded-lg px-3 py-2 text-xs text-emerald-800 space-y-0.5">${lines.map(l=>`<div>${l}</div>`).join("")}</div>`;
+          }
+
+          const actionBtn = isPaid
+            ? `<button onclick="revertPay(${e.id})" class="text-xs text-gray-400 hover:text-red-500 border border-gray-200 hover:border-red-300 rounded-lg px-2 py-1 transition">取り消し</button>`
+            : `<button onclick="openPayModal(${e.id})" class="text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg transition shadow-sm">支払処理</button>`;
+
+          const card = document.createElement("div");
+          card.className = `rounded-xl border ${isPaid ? "border-emerald-200 bg-emerald-50/30" : "border-red-200 bg-white"} shadow-sm p-4`;
+          card.innerHTML = `
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="text-xs text-gray-400">${esc(e.date)}</span>
+                  <span class="inline-block text-xs font-medium px-2 py-0.5 rounded-full ${dc}">${esc(e.department)}</span>
+                  <span class="inline-block text-xs font-medium px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">${esc(e.project||"未定")}</span>
+                  <span class="inline-block text-xs font-medium px-2 py-0.5 rounded-full ${cc}">${esc(e.category)}</span>
+                </div>
+                <div class="font-semibold text-gray-800">${esc(e.title)}</div>
+                ${e.note ? `<div class="text-xs text-gray-400 mt-0.5">${esc(e.note)}</div>` : ""}
+                <div class="flex items-center gap-3 mt-1.5">${statusBadge}${receiptBtn}</div>
+                ${payDetail}
+              </div>
+              <div class="text-right shrink-0 flex flex-col items-end gap-2">
+                <div class="text-xl font-bold text-gray-800">${fmt(e.amount)}</div>
+                ${actionBtn}
+              </div>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      }
+
+      renderProjectSummary(unpaidList);
+    }
+
+    function renderProjectSummary(unpaidList) {
+      const el = document.getElementById("project-summary");
+      if (!unpaidList.length) { el.innerHTML = `<p class="text-gray-400">未払いの経費はありません</p>`; return; }
+      const byProject = {};
+      unpaidList.forEach(e => {
+        const k = e.project || "未定";
+        if (!byProject[k]) byProject[k] = { count:0, amount:0 };
+        byProject[k].count++;
+        byProject[k].amount += e.amount;
+      });
+      const sorted = Object.entries(byProject).sort((a,b)=>b[1].amount-a[1].amount);
+      const maxAmt = sorted[0][1].amount;
+      el.innerHTML = sorted.map(([name,d]) => `
+        <div class="mb-3">
+          <div class="flex justify-between text-sm mb-1">
+            <span class="font-medium text-gray-700">${esc(name)}</span>
+            <span class="text-gray-500">${fmt(d.amount)} <span class="text-gray-400 text-xs">${d.count}件</span></span>
+          </div>
+          <div class="w-full bg-gray-100 rounded-full h-2">
+            <div class="bg-emerald-400 h-2 rounded-full" style="width:${Math.round(d.amount/maxAmt*100)}%"></div>
+          </div>
+        </div>`).join("");
+    }
+
+    // ===== CSV =====
+    function exportCSV() {
+      const approved = expenses.filter(e => e.status === "承認済み");
+      if (!approved.length) { alert("データがありません"); return; }
+      const header = ["ID","経費日付","部署","プロジェクト","件名","勘定科目","金額","支払状況","支払先","支払方法","銀行名","支店名","口座種別","口座番号","口座名義","カード名","支払日","メモ","領収書あり"];
+      const rows = approved.map(e => [
+        e.id, e.date, e.department, e.project||"未定", e.title, e.category, e.amount,
+        e.paymentStatus||"未払い", e.paymentPayee||"", e.paymentMethod||"",
+        e.bankName||"", e.bankBranch||"", e.bankType||"", e.bankNumber||"", e.bankHolder||"",
+        e.cardName||(e.cardLast4?"****"+e.cardLast4:""),
+        e.paymentDate||"", e.paymentMemo||"", e.receipt?"あり":"なし"
+      ]);
+      const csv = [header,...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+      const blob = new Blob(["\uFEFF"+csv], { type:"text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `支払管理_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // ===== 初期化 =====
+    loadData();
+    renderPayment();
+    renderMasterList();
+    onMasterMethodChange();
+
+    window.addEventListener("storage", e => {
+      if (e.key === "expenses") { loadData(); renderPayment(); }
+    });
+  </script>
+</body>
+</html>
